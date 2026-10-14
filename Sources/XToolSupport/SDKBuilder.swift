@@ -77,7 +77,8 @@ struct SDKBuilder {
     let mode: Mode
 
     // bump this when the sdk builder logic changes
-    static let sdkEpoch = 4
+    // 5: upstream's epoch 4 (shared macro plugins) plus watchOS platforms
+    static let sdkEpoch = 5
 
     // tag from https://github.com/xtool-org/darwin-tools-linux-llvm
     static let darwinToolsVersion = "1.1.0"
@@ -213,7 +214,7 @@ struct SDKBuilder {
             encoding: .utf8
         )
 
-        let sdkDefinition = SDKDefinition(
+        var sdkDefinition = SDKDefinition(
             schemaVersion: "4.0",
             targetTriples: [
                 "arm64-apple-ios": triple(platform: "iPhoneOS", sdk: iPhoneOSSDK),
@@ -223,6 +224,17 @@ struct SDKBuilder {
                 "x86_64-apple-macosx": triple(platform: "MacOSX", sdk: macOSSDK),
             ]
         )
+
+        // Xcode installations may omit optional platforms. Keep iOS-only SDKs working.
+        for (platform, triples) in [
+            ("WatchOS", ["arm64_32-apple-watchos", "arm64-apple-watchos"]),
+            ("WatchSimulator", ["arm64-apple-watchos-simulator", "x86_64-apple-watchos-simulator"]),
+        ] where dev.appendingPathComponent("Platforms/\(platform).platform").dirExists {
+            let name = try sdk(platform: platform, prefix: platform)
+            for target in triples {
+                sdkDefinition.targetTriples[target] = triple(platform: platform, sdk: name)
+            }
+        }
 
         let encoder = JSONEncoder()
         try encoder
@@ -598,9 +610,10 @@ struct SDKBuilder {
 
         d.out.print("[Finalizing SDKs]")
 
-        for platform in ["iPhoneOS", "MacOSX", "iPhoneSimulator"] {
+        for platform in SDKEntry.platforms {
             let lib = "../../../../../Library"
             let platformDir = dev.appending(path: "Platforms/\(platform).platform")
+            guard platformDir.dirExists else { continue }
 
             try patchPlatformManifest(path: platformDir.appending(path: "Info.plist"))
 
@@ -652,6 +665,7 @@ struct SDKBuilder {
             let hostDir = platformDir.appendingPathComponent("Developer/usr/lib/swift/host")
             let pluginsDir = hostDir.appendingPathComponent("plugins")
 
+            // Every platform, watchOS and simulators included, shares one stub plugin directory.
             try FileManager.default.createDirectory(at: hostDir, withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: pluginsDir)
             try FileManager.default.createSymbolicLink(
@@ -825,6 +839,7 @@ struct SDKDefinition: Encodable {
 }
 
 struct SDKEntry {
+    static let platforms = ["iPhoneOS", "MacOSX", "iPhoneSimulator", "WatchOS", "WatchSimulator"]
     var names: Set<Substring>
     var values: [SDKEntry] = []
 
@@ -863,7 +878,7 @@ struct SDKEntry {
             E("swift_static"),
             E("clang"),
         ]),
-        E("Platforms", ["iPhoneOS", "MacOSX", "iPhoneSimulator"].map {
+        E("Platforms", platforms.map {
             E("\($0).platform", [
                 E("Info.plist"),
                 E("Developer", [

@@ -14,3 +14,5 @@ DerivedData/
 /openapi
 /.tmp
 /xtool
+/.watchos
+/tools/watchos/__pycache__/

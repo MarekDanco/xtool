@@ -65,7 +65,7 @@ public struct DeveloperServicesFetchProfileOperation: DeveloperServicesOperation
         .reduce(into: [], +=)
         .filter {
             $0.attributes?.status?.value1 != .disabled
-            && $0.attributes?.deviceClass?.value1?.supportsIOSApps == true
+            && $0.attributes?.deviceClass?.value1?.supportsApps(on: context.platform) == true
         }
 
         try Task.checkCancellation()
@@ -125,10 +125,14 @@ public struct DeveloperServicesFetchProfileOperation: DeveloperServicesOperation
 }
 
 extension Components.Schemas.Device.AttributesPayload.DeviceClassPayload.Value1Payload {
-    fileprivate var supportsIOSApps: Bool {
-        switch self {
-        case .ipad, .iphone, .ipod: true
-        default: false
+    func supportsApps(on platform: DeveloperServicesPlatform) -> Bool {
+        switch platform {
+        case .watchOS:
+            self == .appleWatch
+        case .iOS:
+            self == .ipad || self == .iphone || self == .ipod
+        default:
+            false
         }
     }
 }
