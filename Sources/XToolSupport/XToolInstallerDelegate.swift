@@ -15,6 +15,16 @@ actor XToolInstallerDelegate: IntegratedInstallerDelegate {
     private nonisolated let _output = Dependency(\.out)
     private nonisolated var output: CommandOutput { _output.wrappedValue }
 
+    private let allowsRevocation: Bool
+
+    /// Set once signing asked to revoke certificates and this delegate declined without prompting.
+    private(set) var refusedRevocation = false
+
+    /// Pass `allowsRevocation: false` to refuse certificate revocation outright instead of prompting for it.
+    init(allowsRevocation: Bool = true) {
+        self.allowsRevocation = allowsRevocation
+    }
+
     private let updateTask = LockIsolated<Task<Void, Never>?>(nil)
 
     nonisolated func setPresentedMessage(_ message: IntegratedInstaller.Message?) {
@@ -84,6 +94,11 @@ actor XToolInstallerDelegate: IntegratedInstallerDelegate {
                 "- \($0.attributes!.name!) (expires \($0.attributes!.expirationDate!.formatted(date: .abbreviated, time: .shortened)))"
             }.joined(separator: "\n")
         )
+        guard allowsRevocation else {
+            output.print("Stopping without revoking them.")
+            refusedRevocation = true
+            return false
+        }
         do {
             return try await Console.confirm("Continue?")
         } catch {
