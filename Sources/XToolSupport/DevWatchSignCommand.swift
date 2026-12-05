@@ -1,5 +1,6 @@
 import ArgumentParser
 import Foundation
+import XCLIUtils
 import XKit
 
 struct DevWatchSignCommand: AsyncParsableCommand {
