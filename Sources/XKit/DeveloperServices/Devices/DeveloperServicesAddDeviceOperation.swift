@@ -25,9 +25,9 @@ public struct DeveloperServicesAddDeviceOperation: DeveloperServicesOperation {
         // we get a 409 CONFLICT if the device was already registered.
         // handle this by returning gracefully.
         if let conflict = try? response.conflict {
-            // a 409 can also mean Apple refused the registration, so show its reason
+            // a 409 can also mean Apple refused the registration, so show any other reason
             if let errors = try? conflict.body.json.errors {
-                for error in errors {
+                for error in errors where !error.detail.contains("already exists on this team") {
                     FileHandle.standardError.write(Data("\nDevice registration: \(error.code): \(error.detail)\n".utf8))
                 }
             }
