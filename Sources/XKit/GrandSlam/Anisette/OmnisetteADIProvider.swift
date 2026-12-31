@@ -91,7 +91,11 @@ struct OmnisetteADIProvider: RawADIProvider {
             identifier: userID.rawBytes,
             adiPb: provisioningInfo
         ))
-        let response = try await client.makeRequest(request, body: body).body
+        // The public anisette servers answer 503 "server busy" when overloaded, so keep trying
+        // for a while (delays are capped at 4 s, so about 2 minutes at most).
+        let response = try await GrandSlamClient.retryTransient(maxAttempts: 30) {
+            try await client.makeRequest(request, body: body).body
+        }
         let decoded = try Self.decoder.decode(Response.self, from: response)
         if let rinfo = UInt64(decoded.rinfo) {
             routingInfo = rinfo
