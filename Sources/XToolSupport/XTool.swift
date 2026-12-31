@@ -68,7 +68,8 @@ extension ParsableCommand where Self: SendableMetatype {
                 }
             } catch where error is CancellationError || Task.isCancelled {
                 d.out.print("Cancelled.", stream: .stderr)
-                self.exit()
+                // non-zero (128 + SIGINT), so that scripts don't carry on after a Ctrl-C
+                self.exit(withError: ExitCode(130))
             } catch {
                 if ProcessInfo.processInfo.environment["XTL_DEBUG_ERRORS"] != nil {
                     d.out.print("ERROR DETAILS:")
