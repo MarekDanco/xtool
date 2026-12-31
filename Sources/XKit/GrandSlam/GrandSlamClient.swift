@@ -51,12 +51,14 @@ struct GrandSlamClient: Sendable {
     // GrandSlam occasionally fails with a transient 503. Retry when this happens.
     nonisolated(nonsending) static func retryTransient<T>(
         maxAttempts: Int = 6,
+        onFirstRetry: () -> Void = {},
         operation: () async throws -> T
     ) async throws -> T {
         for attempt in 0..<max(0, maxAttempts - 1) {
             do {
                 return try await operation()
             } catch let error as HTTPResponseError where error.status.code == 503 {
+                if attempt == 0 { onFirstRetry() }
                 let delayMS = min(4000, 400 * (1 << attempt))
                 try await Task.sleep(for: .milliseconds(delayMS))
             }
